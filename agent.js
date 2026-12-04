@@ -1,8 +1,8 @@
 /* Relationship advice agent: browser UI. The agent loop lives in core.js. */
-import Anthropic from "https://cdn.jsdelivr.net/npm/@anthropic-ai/sdk@1.7.0/+esm";
 import { createAgent } from "./core.js";
+import { elmChat, ApiError } from "./elm.js";
 
-const KEY_STORE = "reltreeagent.apiKey";
+const KEY_STORE = "reltreeagent.elmKey";
 const $ = (id) => document.getElementById(id);
 
 const EXAMPLES = [
@@ -12,14 +12,14 @@ const EXAMPLES = [
 ];
 
 let tree = null;
-let client = null;
+let chat = null;
 let agent = null;
 let bubble = null;
 let busy = false;
 
 function newAgent() {
   agent = createAgent({
-    Anthropic, client, tree,
+    chat, tree,
     onText: (d) => { if (bubble) { bubble.textContent += d; scrollDown(); } },
     onChange: renderPanel,
   });
@@ -28,25 +28,24 @@ function newAgent() {
 /* ─── Sending ──────────────────────────────────────────────────── */
 async function send(text) {
   if (busy || !text.trim()) return;
-  if (!client) { showKeyCard(); return; }
+  if (!chat) { showKeyCard(); return; }
   setBusy(true);
   addBubble("user", text);
   $("examples").hidden = true;
   bubble = addBubble("agent", "");
   bubble.classList.add("typing");
   try {
-    const { refused } = await agent.send(text);
-    if (refused) bubble.textContent += "\n\n(Claude declined to respond to this. Try rephrasing.)";
+    await agent.send(text);
   } catch (err) {
     bubble.textContent = "";
-    if (err instanceof Anthropic.AuthenticationError) {
+    if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
       forgetKey();
-      addBubble("error", "That API key was rejected. Enter a valid key, then send your message again.");
+      addBubble("error", "ELM rejected that key. Enter a valid ELM API key, then send your message again.");
       showKeyCard();
-    } else if (err instanceof Anthropic.RateLimitError) {
-      addBubble("error", "Rate limited by the API. Wait a moment and send again.");
-    } else if (err instanceof Anthropic.APIError) {
-      addBubble("error", `API error ${err.status ?? ""}: ${err.message}`);
+    } else if (err instanceof ApiError && err.status === 429) {
+      addBubble("error", "ELM is rate limiting requests. Wait a moment and send again.");
+    } else if (err instanceof ApiError) {
+      addBubble("error", `ELM error ${err.status}: ${err.message}`);
     } else {
       addBubble("error", `Something went wrong: ${err.message}`);
     }
@@ -157,11 +156,11 @@ function reset() {
 /* ─── API key ──────────────────────────────────────────────────── */
 function loadKey() { try { return localStorage.getItem(KEY_STORE); } catch { return null; } }
 function forgetKey() {
-  client = null;
+  chat = null;
   try { localStorage.removeItem(KEY_STORE); } catch { /* storage unavailable */ }
 }
 function useKey(key) {
-  client = new Anthropic({ apiKey: key, dangerouslyAllowBrowser: true });
+  chat = elmChat(key);
   // Keep the conversation and tree state; only the client changes.
   const old = agent?.state;
   newAgent();

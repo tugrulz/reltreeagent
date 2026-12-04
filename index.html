@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Relationship Advice Agent</title>
+<link rel="stylesheet" href="agent.css">
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="brand-title">Relationship Advice Agent</div>
+    <div class="brand-sub">
+      Tell it what is going on. It asks a few questions, walks the depth-5
+      decision tree from <em>Can LLMs Give Relationship Advice?</em>
+      (Cetinkaya &amp; Elmas, 2026), then advises from what Reddit
+      commenters told 1,337 people in similar situations.
+    </div>
+  </div>
+  <div class="header-actions">
+    <button id="btn-toggle-panel" class="btn-ghost" title="Show or hide the tree panel">Hide tree</button>
+    <button id="btn-reset" class="btn-ghost">New conversation</button>
+  </div>
+</header>
+
+<main id="layout">
+
+  <section class="chat">
+    <div id="key-card" class="key-card" hidden>
+      <div class="key-title">Connect to Claude</div>
+      <p>
+        This page has no server. It calls the Claude API straight from your
+        browser with your own Anthropic API key, which is sent only to
+        <code>api.anthropic.com</code>.
+      </p>
+      <form id="key-form" autocomplete="off">
+        <input id="key-input" type="password" placeholder="sk-ant-..." spellcheck="false" aria-label="Anthropic API key">
+        <button type="submit" class="btn-primary">Start</button>
+      </form>
+      <label class="key-remember">
+        <input id="key-remember" type="checkbox"> Remember the key in this browser
+      </label>
+    </div>
+
+    <div id="messages" class="messages" aria-live="polite"></div>
+
+    <div id="examples" class="examples">
+      <span class="examples-label">Try a story:</span>
+    </div>
+
+    <form id="composer" class="composer">
+      <textarea id="input" rows="2" placeholder="Describe your situation…" aria-label="Your message"></textarea>
+      <button id="btn-send" type="submit" class="btn-primary">Send</button>
+    </form>
+    <div class="disclaimer">
+      A research demo, not therapy. If you are unsafe or in crisis, contact
+      local emergency services or a helpline.
+    </div>
+  </section>
+
+  <aside id="panel" class="panel">
+    <div class="card">
+      <div class="card-title">Binary advice prediction</div>
+      <div class="binary-bar">
+        <div id="bar-exit" class="bar-exit" style="width:49.4%"></div>
+        <div id="bar-repair" class="bar-repair" style="width:50.6%"></div>
+      </div>
+      <div class="binary-legend">
+        <span><i class="sw sw-exit"></i>EXIT <b id="pct-exit">49.4%</b></span>
+        <span><i class="sw sw-repair"></i>REPAIR <b id="pct-repair">50.6%</b></span>
+      </div>
+      <div class="muted" id="samples-line">1,337 posts match so far</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">What the agent has learned</div>
+      <ol id="path" class="path"></ol>
+      <div id="next" class="next"></div>
+    </div>
+
+    <div class="card" id="eight-card" hidden>
+      <div class="card-title">Advice given to similar posts</div>
+      <div id="eight" class="eight"></div>
+    </div>
+  </aside>
+
+</main>
+
+<script type="module" src="agent.js"></script>
+</body>
+</html>

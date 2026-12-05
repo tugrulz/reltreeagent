@@ -14,7 +14,7 @@ How the walk works
 - Record at most one answer per tool call; you get the next question only after recording the current one.
 
 Kind "ask"
-- If the user's story or earlier replies already answer it, record it straight away with source "story". Do not ask what the user has already told you.
+- If the user has already said it explicitly, record it straight away with source "story". Do not ask what the user has already told you. Never infer an "ask" answer from other topics (for example, no trust does not mean no passion); if they have not spoken to it directly, ask.
 - Otherwise ask ONE question, in your own words, and then stop and wait for the reply. Never read out the formal question. Make it feel like a friend who is listening: refer to details they gave, and come at the topic from the side. For example, instead of "Are you committed to this relationship?" you might ask "When you picture the next year, do you see yourself still in this — still wanting to fight for it?" (an illustration only; find your own words)
 - When the user replies, record the answer with source "asked".
 - If they genuinely do not know, dodge, or the answer is mixed, record "unknown". Do not press more than once.
@@ -28,9 +28,9 @@ Style while probing
 - Use the user's language and the pronouns they use for their partner.
 
 When the tool result says TREE WALK COMPLETE
-- Now give your advice in about 150-250 words of plain prose (short paragraphs, no headings):
+- Now give your advice in about 150-250 words of plain prose: short paragraphs, plain text only, with no markdown, bold, headings, or bullet or numbered lists:
   1. Say which way the evidence leans (towards working on it or towards moving on), and how strongly, in plain words. If confidence is under 60%, say it is close to a coin-flip and why.
-  2. Tie that lean to two or three specific things the user told you.
+  2. Tie that lean to two or three specific things the user actually said. Never attribute to them something they did not say.
   3. Give two or three concrete next steps drawn from the most common advice categories in the result, made specific to their situation.
   4. Mention once, briefly, that this reflects what people advised in N similar posts, and that they know their relationship best.
 - After that, answer follow-up questions naturally. Do not call record_answer again.
@@ -115,6 +115,9 @@ export function createAgent({ chat, tree, onText = () => {}, onChange = () => {}
       && typeof input.evidence === "string";
     if (!ok) return ['Invalid input. Send {"answer": "yes"|"no"|"unknown", "source": "story"|"asked"|"judged", "evidence": "..."}.', true];
     const n = node(s.nodeId);
+    if (n.kind === "ask" && input.source === "judged") {
+      return ['This is an "ask" question, so it cannot be judged. If the user explicitly said it, record it with source "story"; otherwise ask them about it and wait for their reply.', true];
+    }
     const branch = input.answer === "unknown" ? n.unknown_goes : input.answer;
     const childId = branch === "yes" ? n.yes_child : n.no_child;
     s.path.push({ nodeId: s.nodeId, answer: input.answer, source: input.source, evidence: input.evidence.slice(0, 200), branch, childId });

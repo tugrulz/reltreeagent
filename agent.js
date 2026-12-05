@@ -1,6 +1,10 @@
 /* Relationship advice agent: browser UI. The agent loop lives in core.js. */
 import { createAgent } from "./core.js";
-import { elmChat, ApiError } from "./elm.js";
+import { elmChat, proxyChat, ApiError } from "./elm.js";
+
+// The proxy holds the ELM key, so visitors need none. Set to "" to make the
+// page ask each visitor for their own ELM key instead.
+const PROXY_URL = "https://reltreeagent-proxy.reltreeagent-proxy.workers.dev";
 
 const KEY_STORE = "reltreeagent.elmKey";
 const $ = (id) => document.getElementById(id);
@@ -51,7 +55,7 @@ async function send(text) {
     }
   } finally {
     bubble.classList.remove("typing");
-    bubble.textContent = bubble.textContent.replace(/\n{3,}/g, "\n\n").trim();
+    bubble.textContent = bubble.textContent.replace(/\*\*/g, "").replace(/\n{3,}/g, "\n\n").trim();
     if (!bubble.textContent) bubble.remove();
     bubble = null;
     setBusy(false);
@@ -209,8 +213,13 @@ async function boot() {
   if (!resp.ok) throw new Error(`tree.json: HTTP ${resp.status}`);
   tree = await resp.json();
   newAgent();
-  const saved = loadKey();
-  if (saved) useKey(saved); else showKeyCard();
+  if (PROXY_URL) {
+    chat = proxyChat(PROXY_URL);
+    newAgent();
+  } else {
+    const saved = loadKey();
+    if (saved) useKey(saved); else showKeyCard();
+  }
   greet();
   renderPanel();
 }

@@ -6,13 +6,22 @@ export class ApiError extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }
 
-/* Returns a chat() function for core.js. Sends one streaming request and
-   collects text deltas and tool-call fragments. */
-export function elmChat(apiKey, { fetchImpl = globalThis.fetch.bind(globalThis) } = {}) {
+/* chat() for core.js calling ELM directly with the visitor's own key. */
+export function elmChat(apiKey, opts) {
+  return makeChat(`${ELM_BASE}/chat/completions`, { Authorization: `Bearer ${apiKey}` }, opts);
+}
+
+/* chat() for core.js through the reltreeagent proxy, which holds the key. */
+export function proxyChat(proxyBase, opts) {
+  return makeChat(`${proxyBase.replace(/\/$/, "")}/chat/completions`, {}, opts);
+}
+
+/* Sends one streaming request and collects text deltas and tool-call fragments. */
+function makeChat(url, authHeaders, { fetchImpl = globalThis.fetch.bind(globalThis) } = {}) {
   return async function chat({ messages, tools, onText }) {
-    const resp = await fetchImpl(`${ELM_BASE}/chat/completions`, {
+    const resp = await fetchImpl(url, {
       method: "POST",
-      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      headers: { ...authHeaders, "Content-Type": "application/json" },
       body: JSON.stringify({
         model: MODEL,
         messages,

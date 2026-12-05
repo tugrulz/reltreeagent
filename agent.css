@@ -145,3 +145,32 @@ main.panel-hidden .panel { display: none; }
   .panel { overflow: visible; }
   .msg { max-width: 92%; }
 }
+
+/* ─── Mode switch ─────────────────────────────────────────────── */
+.mode-switch { display: flex; border: 1px solid rgba(255,255,255,.4); border-radius: 7px; overflow: hidden; }
+.mode { background: transparent; color: #fff; border: 0; padding: 6px 12px; font-size: 13px; cursor: pointer; }
+.mode.active { background: #fff; color: var(--header); font-weight: 700; }
+.header-actions { align-items: center; flex-wrap: wrap; }
+
+/* ─── Tree mode ───────────────────────────────────────────────── */
+.tree-ui { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding-bottom: 12px; }
+.tree-card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px 22px; }
+.tree-progress { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--grey); }
+.tree-question { font-size: 24px; font-weight: 700; line-height: 1.3; margin: 8px 0 18px; }
+.tree-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.tbtn { border: 0; border-radius: 10px; padding: 16px; color: #fff; cursor: pointer; text-align: left; display: flex; flex-direction: column; gap: 4px; }
+.tbtn b { font-size: 20px; }
+.tbtn span { font-size: 13px; opacity: .9; }
+.tbtn.yes { background: var(--yes); }
+.tbtn.no { background: var(--no); }
+.tbtn:hover { filter: brightness(1.08); }
+.tree-actions { display: flex; gap: 8px; }
+.btn-plain { background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; font-size: 13px; cursor: pointer; }
+.btn-plain:disabled { opacity: .5; cursor: default; }
+.tree-help { font-size: 13px; color: var(--grey); margin: 0; line-height: 1.5; }
+.tree-result-title { font-size: 20px; font-weight: 700; line-height: 1.35; }
+.tree-result-title .EXIT { color: var(--exit); } .tree-result-title .REPAIR { color: var(--repair); }
+#tree-result ol { margin: 10px 0 0; padding-left: 20px; line-height: 1.6; }
+#tree-result p { color: var(--grey); font-size: 14px; }
+#tree-result .link { color: var(--yes); background: none; border: 0; padding: 0; font: inherit; cursor: pointer; text-decoration: underline; }
+@media (max-width: 600px) { .tree-buttons { grid-template-columns: 1fr; } .tree-question { font-size: 20px; } }

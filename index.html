@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Relationship Advice Agent</title>
-<link rel="stylesheet" href="agent.css">
+<link rel="stylesheet" href="agent.css?v=4">
 </head>
 <body>
 
@@ -19,6 +19,10 @@
     </div>
   </div>
   <div class="header-actions">
+    <div class="mode-switch" role="tablist" aria-label="Mode">
+      <button id="mode-chat" class="mode active" role="tab" aria-selected="true">Chat</button>
+      <button id="mode-tree" class="mode" role="tab" aria-selected="false">Tree mode</button>
+    </div>
     <button id="btn-toggle-panel" class="btn-ghost" title="Show or hide the tree panel">Hide tree</button>
     <button id="btn-reset" class="btn-ghost">New conversation</button>
   </div>
@@ -44,6 +48,25 @@
       </label>
     </div>
 
+    <div id="tree-ui" class="tree-ui" hidden>
+      <div class="tree-card" id="tree-ask">
+        <div class="tree-progress" id="tree-progress"></div>
+        <div class="tree-question" id="tree-question"></div>
+        <div class="tree-buttons">
+          <button id="tree-yes" class="tbtn yes"><b>YES</b><span id="tree-yes-hint"></span></button>
+          <button id="tree-no" class="tbtn no"><b>NO</b><span id="tree-no-hint"></span></button>
+        </div>
+      </div>
+      <div class="tree-card" id="tree-result" hidden></div>
+      <div class="tree-actions">
+        <button id="tree-undo" class="btn-plain">&larr; Undo last</button>
+        <button id="tree-restart" class="btn-plain">Restart</button>
+      </div>
+      <p class="tree-help">Answer each question with YES or NO. No chat, no AI: you walk the
+      decision tree directly, and the panel shows how the advice for similar
+      posts shifts with every answer.</p>
+    </div>
+
     <div id="messages" class="messages" aria-live="polite"></div>
 
     <div id="examples" class="examples">
@@ -57,6 +80,9 @@
     <div class="disclaimer">
       A research demo, not therapy. If you are unsafe or in crisis, contact
       local emergency services or a helpline.
+      <span id="store-note">Conversations are stored anonymously for research
+      on this demo, so please leave out names and identifying details.
+      <label><input id="no-store" type="checkbox"> Don't store my conversation</label></span>
     </div>
   </section>
 
@@ -88,6 +114,6 @@
 
 </main>
 
-<script type="module" src="agent.js"></script>
+<script type="module" src="agent.js?v=4"></script>
 </body>
 </html>

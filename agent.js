@@ -1,6 +1,6 @@
 /* Relationship advice agent: browser UI. The agent loop lives in core.js. */
-import { createAgent, MAX_USER_TURNS } from "./core.js";
-import { elmChat, proxyChat, ApiError } from "./elm.js";
+import { createAgent, MAX_USER_TURNS } from "./core.js?v=4";
+import { elmChat, proxyChat, ApiError } from "./elm.js?v=4";
 
 // The proxy holds the ELM key, so visitors need none. Set to "" to make the
 // page ask each visitor for their own ELM key instead.
@@ -20,6 +20,14 @@ let chat = null;
 let agent = null;
 let bubble = null;
 let busy = false;
+let mode = "chat";                                  // "chat" | "tree"
+let walk = { nodeId: 0, path: [], done: false };    // tree-mode state
+let conversationId = newId();
+
+function newId() {
+  return crypto.randomUUID ? crypto.randomUUID()
+    : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) => (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16));
+}
 
 function newAgent() {
   agent = createAgent({
@@ -94,7 +102,7 @@ function setBusy(b) {
 }
 
 function renderPanel() {
-  const s = agent.state;
+  const s = mode === "tree" ? walk : agent.state;
   const n = agent.node(s.nodeId);
   const total = n.n_exit + n.n_repair;
   const pe = 100 * n.n_exit / total, pr = 100 - pe;
@@ -114,7 +122,7 @@ function renderPanel() {
     li.textContent = "Nothing yet. Answers appear here as the agent learns them.";
     ol.appendChild(li);
   }
-  const srcText = { story: "from your story", asked: "you answered", judged: "judged silently" };
+  const srcText = { story: "from your story", asked: "you answered", judged: "judged silently", tree: "you clicked" };
   for (const p of s.path) {
     const q = agent.node(p.nodeId);
     const li = document.createElement("li");
@@ -132,11 +140,14 @@ function renderPanel() {
 
   const next = $("next");
   if (s.done) {
-    next.innerHTML = "<b>Walk complete.</b> The agent now advises from this leaf.";
+    next.innerHTML = mode === "tree"
+      ? "<b>Walk complete.</b> See the advice breakdown below."
+      : "<b>Walk complete.</b> The agent now advises from this leaf.";
   } else {
     next.innerHTML = "Next to find out: <b></b> <span></span>";
     next.querySelector("b").textContent = n.question;
-    next.querySelector("span").textContent = n.kind === "judge" ? "(judged from what you've said)" : "(asked if not already clear)";
+    next.querySelector("span").textContent = mode === "tree" ? ""
+      : n.kind === "judge" ? "(judged from what you've said)" : "(asked if not already clear)";
   }
 
   $("eight-card").hidden = !s.done;
@@ -162,9 +173,86 @@ function greet() {
   addBubble("agent", "Hi. I'm here to listen. Tell me what's going on in your relationship, as much or as little as you like, and I'll ask a few questions before I share any advice.");
 }
 
+/* ─── Tree mode ────────────────────────────────────────────────── */
+function treeAnswer(answer) {
+  const n = tree.nodes[String(walk.nodeId)];
+  if (!n || n.is_leaf) return;
+  const childId = answer === "yes" ? n.yes_child : n.no_child;
+  walk.path.push({ nodeId: walk.nodeId, answer, branch: answer, source: "tree", evidence: "", childId });
+  walk.nodeId = childId;
+  walk.done = !!tree.nodes[String(childId)].is_leaf;
+  renderTree();
+}
+function treeUndo() {
+  const last = walk.path.pop();
+  if (!last) return;
+  walk.nodeId = last.nodeId;
+  walk.done = false;
+  renderTree();
+}
+function treeRestart() {
+  walk = { nodeId: tree.root_id, path: [], done: false };
+  renderTree();
+}
+
+function renderTree() {
+  const n = tree.nodes[String(walk.nodeId)];
+  $("tree-ask").hidden = walk.done;
+  $("tree-result").hidden = !walk.done;
+  $("tree-undo").disabled = !walk.path.length;
+  if (!walk.done) {
+    $("tree-progress").textContent = `Question ${walk.path.length + 1} of up to 5`;
+    $("tree-question").textContent = n.question;
+    $("tree-yes-hint").textContent = n.yes_label;
+    $("tree-no-hint").textContent = n.no_label;
+  } else {
+    const total = n.n_exit + n.n_repair;
+    const conf = Math.round(100 * Math.max(n.n_exit, n.n_repair) / total);
+    const top = Object.entries(n.eight_class_pct).sort((a, b) => b[1] - a[1]).slice(0, 3);
+    const box = $("tree-result");
+    box.innerHTML = `<div class="tree-result-title"></div><ol></ol><p></p>`;
+    box.querySelector(".tree-result-title").innerHTML =
+      `The tree predicts <span class="${n.pred_class}">${n.pred_class === "EXIT" ? "EXIT (move on)" : "REPAIR (work on it)"}</span> at ${conf}% confidence, from ${total.toLocaleString()} similar posts.`;
+    const ol = box.querySelector("ol");
+    for (const [lbl, pct] of top) {
+      const li = document.createElement("li");
+      li.textContent = `${lbl}: ${pct.toFixed(1)}%`;
+      ol.appendChild(li);
+    }
+    const p = box.querySelector("p");
+    p.textContent = "The most common advice in the top Reddit comment for these posts. Want advice tailored to your situation? ";
+    const link = document.createElement("button");
+    link.className = "link";
+    link.textContent = "Talk it through in Chat mode.";
+    link.addEventListener("click", () => setMode("chat"));
+    p.appendChild(link);
+  }
+  renderPanel();
+}
+
+function setMode(m) {
+  mode = m;
+  const isTree = m === "tree";
+  for (const [id, on] of [["mode-chat", !isTree], ["mode-tree", isTree]]) {
+    $(id).classList.toggle("active", on);
+    $(id).setAttribute("aria-selected", String(on));
+  }
+  $("tree-ui").hidden = !isTree;
+  for (const id of ["messages", "composer", "store-note"]) $(id).hidden = isTree;
+  $("examples").hidden = isTree || agent.state.messages.length > 1;
+  if (isTree) { $("key-card").hidden = true; renderTree(); }
+  else {
+    if (!chat) showKeyCard();
+    renderPanel();
+  }
+  try { history.replaceState(null, "", isTree ? "#tree" : location.pathname + location.search); } catch { /* ignore */ }
+}
+
 function reset() {
+  if (mode === "tree") { treeRestart(); return; }
   if (busy) return;
   newAgent();
+  conversationId = newId();
   $("messages").innerHTML = "";
   $("examples").hidden = false;
   $("composer").classList.remove("locked");
@@ -210,6 +298,12 @@ $("input").addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("composer").requestSubmit(); }
 });
 $("btn-reset").addEventListener("click", reset);
+$("mode-chat").addEventListener("click", () => setMode("chat"));
+$("mode-tree").addEventListener("click", () => setMode("tree"));
+$("tree-yes").addEventListener("click", () => treeAnswer("yes"));
+$("tree-no").addEventListener("click", () => treeAnswer("no"));
+$("tree-undo").addEventListener("click", treeUndo);
+$("tree-restart").addEventListener("click", treeRestart);
 $("btn-toggle-panel").addEventListener("click", () => {
   const hidden = $("layout").classList.toggle("panel-hidden");
   $("btn-toggle-panel").textContent = hidden ? "Show tree" : "Hide tree";
@@ -230,13 +324,14 @@ async function boot() {
   tree = await resp.json();
   newAgent();
   if (PROXY_URL) {
-    chat = proxyChat(PROXY_URL);
+    chat = proxyChat(PROXY_URL, { extra: () => ({ conversation_id: conversationId, store: !$("no-store").checked }) });
     newAgent();
   } else {
     const saved = loadKey();
     if (saved) useKey(saved); else showKeyCard();
   }
+  walk = { nodeId: tree.root_id, path: [], done: false };
   greet();
-  renderPanel();
+  if (location.hash === "#tree") setMode("tree"); else renderPanel();
 }
 boot().catch((err) => addBubble("error", `Could not load the tree: ${err.message}`));

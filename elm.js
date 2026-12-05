@@ -11,13 +11,15 @@ export function elmChat(apiKey, opts) {
   return makeChat(`${ELM_BASE}/chat/completions`, { Authorization: `Bearer ${apiKey}` }, opts);
 }
 
-/* chat() for core.js through the reltreeagent proxy, which holds the key. */
+/* chat() for core.js through the reltreeagent proxy, which holds the key.
+   opts.extra() returns fields the proxy uses for logging
+   ({conversation_id, store}). */
 export function proxyChat(proxyBase, opts) {
   return makeChat(`${proxyBase.replace(/\/$/, "")}/chat/completions`, {}, opts);
 }
 
 /* Sends one streaming request and collects text deltas and tool-call fragments. */
-function makeChat(url, authHeaders, { fetchImpl = globalThis.fetch.bind(globalThis) } = {}) {
+function makeChat(url, authHeaders, { fetchImpl = globalThis.fetch.bind(globalThis), extra = () => ({}) } = {}) {
   return async function chat({ messages, tools, onText }) {
     const resp = await fetchImpl(url, {
       method: "POST",
@@ -32,6 +34,7 @@ function makeChat(url, authHeaders, { fetchImpl = globalThis.fetch.bind(globalTh
         stream: true,
         // Qwen thinks before answering by default; off keeps the chat snappy.
         chat_template_kwargs: { enable_thinking: false },
+        ...extra(),
       }),
     });
     if (!resp.ok) {

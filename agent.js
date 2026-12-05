@@ -1,5 +1,5 @@
 /* Relationship advice agent: browser UI. The agent loop lives in core.js. */
-import { createAgent } from "./core.js";
+import { createAgent, MAX_USER_TURNS } from "./core.js";
 import { elmChat, proxyChat, ApiError } from "./elm.js";
 
 // The proxy holds the ELM key, so visitors need none. Set to "" to make the
@@ -33,6 +33,7 @@ function newAgent() {
 async function send(text) {
   if (busy || !text.trim()) return;
   if (!chat) { showKeyCard(); return; }
+  if (agent.userTurns() >= MAX_USER_TURNS) { limitReached(); return; }
   setBusy(true);
   addBubble("user", text);
   $("examples").hidden = true;
@@ -42,7 +43,10 @@ async function send(text) {
     await agent.send(text);
   } catch (err) {
     bubble.textContent = "";
-    if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+    if (PROXY_URL && err instanceof ApiError) {
+      // The proxy's messages (limits, too long, ...) are written for visitors.
+      addBubble("error", err.message);
+    } else if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
       forgetKey();
       addBubble("error", "ELM rejected that key. Enter a valid ELM API key, then send your message again.");
       showKeyCard();
@@ -59,8 +63,18 @@ async function send(text) {
     if (!bubble.textContent) bubble.remove();
     bubble = null;
     setBusy(false);
-    $("input").focus();
+    if (agent.userTurns() >= MAX_USER_TURNS) limitReached();
+    else $("input").focus();
   }
+}
+
+function limitReached() {
+  if (!$("composer").classList.contains("locked")) {
+    addBubble("error", `This conversation has reached its limit of ${MAX_USER_TURNS} messages. Press "New conversation" to start again.`);
+  }
+  $("composer").classList.add("locked");
+  $("input").disabled = true;
+  $("btn-send").disabled = true;
 }
 
 /* ─── UI ───────────────────────────────────────────────────────── */
@@ -75,7 +89,7 @@ function addBubble(kind, text) {
 function scrollDown() { const m = $("messages"); m.scrollTop = m.scrollHeight; }
 function setBusy(b) {
   busy = b;
-  $("btn-send").disabled = b;
+  $("btn-send").disabled = b || $("composer").classList.contains("locked");
   $("btn-send").textContent = b ? "…" : "Send";
 }
 
@@ -153,6 +167,8 @@ function reset() {
   newAgent();
   $("messages").innerHTML = "";
   $("examples").hidden = false;
+  $("composer").classList.remove("locked");
+  $("input").disabled = false;
   greet();
   renderPanel();
 }
